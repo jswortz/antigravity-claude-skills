@@ -34,17 +34,23 @@ GLOBAL_RULES_FILE = Path(os.path.expanduser("~/.gemini/GEMINI.md"))
 
 DEFAULT_SOURCES = {"anthropics": "https://github.com/anthropics/skills"}
 
+# Skills archived by default (not relevant for agentic architects)
+DEFAULT_ARCHIVED_SKILLS = ["simplify"]
+
 
 def load_config() -> Dict[str, Any]:
     """Loads the skills configuration from JSON file."""
     if not CONFIG_FILE.exists():
-        return {"sources": DEFAULT_SOURCES}
+        return {"sources": DEFAULT_SOURCES, "archived_skills": DEFAULT_ARCHIVED_SKILLS}
     try:
         with open(CONFIG_FILE, "r") as f:
-            return json.load(f)
+            config = json.load(f)
+        if "archived_skills" not in config:
+            config["archived_skills"] = DEFAULT_ARCHIVED_SKILLS
+        return config
     except Exception as e:
         print(f"Warning: Could not load config file: {e}")
-        return {"sources": DEFAULT_SOURCES}
+        return {"sources": DEFAULT_SOURCES, "archived_skills": DEFAULT_ARCHIVED_SKILLS}
 
 
 def save_config(config: Dict[str, Any]):
@@ -202,6 +208,10 @@ def command_list_sources(args, config):
 def command_ingest(args, config):
     """Handler for the 'ingest' command."""
     skill_name = args.skill_name
+    archived = config.get("archived_skills", [])
+    if skill_name in archived:
+        print(f"Skill '{skill_name}' is archived. Use 'unarchive {skill_name}' to restore it first.")
+        return
     sources = config.get("sources", {})
 
     # Determines source to use
@@ -365,6 +375,41 @@ def remove_artifact(name: str, type_: str, scope: str = "workspace"):
         print(f"Unknown type: {type_}")
 
 
+def command_archive(args, config):
+    """Handler for the 'archive' command."""
+    skill_name = args.skill_name
+    archived = config.setdefault("archived_skills", [])
+    if skill_name in archived:
+        print(f"Skill '{skill_name}' is already archived.")
+        return
+    archived.append(skill_name)
+    save_config(config)
+    print(f"Archived skill: {skill_name}")
+
+
+def command_unarchive(args, config):
+    """Handler for the 'unarchive' command."""
+    skill_name = args.skill_name
+    archived = config.get("archived_skills", [])
+    if skill_name not in archived:
+        print(f"Skill '{skill_name}' is not archived.")
+        return
+    archived.remove(skill_name)
+    save_config(config)
+    print(f"Unarchived skill: {skill_name}")
+
+
+def command_list_archived(args, config):
+    """Handler for the 'list-archived' command."""
+    archived = config.get("archived_skills", [])
+    if archived:
+        print("ARCHIVED SKILLS (excluded from ingestion):")
+        for name in sorted(archived):
+            print(f"  - {name}")
+    else:
+        print("No skills are archived.")
+
+
 def command_list(args, config):
     """Handler for 'list' command."""
     list_artifacts()
@@ -422,6 +467,17 @@ def main():
     # LIST ARTIFACTS
     p_list = subparsers.add_parser("list", help="List installed workflows and rules")
 
+    # ARCHIVE
+    p_archive = subparsers.add_parser("archive", help="Archive a skill (exclude from ingestion)")
+    p_archive.add_argument("skill_name", help="Name of the skill to archive")
+
+    # UNARCHIVE
+    p_unarchive = subparsers.add_parser("unarchive", help="Unarchive a previously archived skill")
+    p_unarchive.add_argument("skill_name", help="Name of the skill to unarchive")
+
+    # LIST ARCHIVED
+    p_list_archived = subparsers.add_parser("list-archived", help="List archived skills")
+
     # REMOVE
     p_remove = subparsers.add_parser("remove", help="Remove an installed artifact")
     p_remove.add_argument("name", help="Name of the artifact to remove")
@@ -446,6 +502,12 @@ def main():
         command_ingest(args, config)
     elif args.command == "list":
         command_list(args, config)
+    elif args.command == "archive":
+        command_archive(args, config)
+    elif args.command == "unarchive":
+        command_unarchive(args, config)
+    elif args.command == "list-archived":
+        command_list_archived(args, config)
     elif args.command == "remove":
         command_remove(args, config)
 

@@ -91,6 +91,39 @@ antigravity-skills remove webapp-testing --type rule --scope global
 ```
 *This creates `~/.antigravity/rules/webapp-testing.md`.*
 
+### Archiving Skills
+
+Archive a skill to exclude it from ingestion without deleting it from your config:
+
+```bash
+# Archive a skill you don't need
+antigravity-skills archive simplify
+
+# View all archived skills
+antigravity-skills list-archived
+
+# Restore an archived skill
+antigravity-skills unarchive simplify
+```
+
+Archived skills are stored in `~/.gemini/antigravity-skills/skills_config.json` and blocked from `ingest`. This is useful for curating which skills are active in your workflow without permanently removing them.
+
+#### Agentic Architect Profile
+
+For agentic architects focused on building multi-agent systems, the following skills are pre-archived by default (not relevant to agentic design work):
+
+| Skill | Reason Archived |
+|---|---|
+| `simplify` | Code review/refactoring — not specific to agentic architecture |
+
+Core skills kept active for agentic architects:
+
+| Skill | Purpose |
+|---|---|
+| `claude-api` | Build agentic apps with the Anthropic SDK |
+| `loop` | Recurring task execution and agent monitoring |
+| `session-start-hook` | Bootstrap environments for new agent sessions |
+
 ## Configuration
 
 ### Managing Sources
